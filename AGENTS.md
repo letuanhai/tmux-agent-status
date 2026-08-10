@@ -1,0 +1,92 @@
+# AGENTS.md
+
+This file provides guidance to LLM agents when working with code in this repository.
+
+## What this is
+
+A from-scratch, tmux-native replication of `herdr`/`orca`-style agent-status
+tracking (those are separate, unrelated apps this user also runs — do not
+confuse this repo with them). No daemon, no socket, no new dependency: a
+small hook script per agent CLI sets the tmux *pane title* directly via
+`tmux select-pane -T`, and stock tmux features (`window-status-format`,
+`choose-tree -f`) render/filter on that title.
+
+## Files
+
+- `claude-hook.sh` — Claude Code hook script. Installed via symlink to
+  `~/.claude/hooks/tmux-pane-status.sh`. Invoked once per registered hook
+  event (see `install.sh`'s `events` list) with the event name as `$1` and
+  the hook JSON payload on stdin.
+- `pi-extension.ts` — pi agent extension, mirrors the same behavior for the
+  `pi` CLI. Installed via symlink to `~/.pi/agent/extensions/tmux-pane-status.ts`.
+- `tmux.conf.snippet` — the tmux config block. `install.sh` appends a single
+  `source-file "<repo>/tmux.conf.snippet"` line to `~/.tmux.conf` rather than
+  copying the block in, so edits here take effect on the next
+  `tmux source-file ~/.tmux.conf` with no reinstall needed.
+- `install.sh` / `uninstall.sh` — idempotent installer/uninstaller.
+
+## Architecture: pane title is the single shared state channel
+
+Both hook scripts write a plain-text title of the form `<icon> <project>` to
+the pane via `select-pane -T`. tmux's `allow-set-title` is turned off (set in
+`tmux.conf.snippet`) so the agent CLI's own OSC title-setting escape
+sequences never race with the hook — the hook script is the *only* writer of
+`pane_title`. Everything downstream (status-bar icons, the `choose-tree`
+filter keybinding) just reads `#{pane_title}` as plain text/regex; it carries
+no color or styling of its own.
+
+Icons: 🌀 running, ⁉ blocked/needs input, ✔ finished. Color styling (e.g. the
+green ✔) can only be applied where tmux *renders* the title — in
+`window-status-format` / `window-status-current-format` via `#[fg=...]`
+directives — never in the title string itself.
+
+Claude Code and pi have different lifecycle hooks and each script implements
+its own subagent-filtering so subagent/child sessions never clobber the root
+session's pane title:
+- Claude Code: hook payload's `agent_id` field is present for subagent-scoped
+  events; the script exits early when set. `SessionEnd` clears the icon
+  (keeps project name) when the process exits.
+- pi: extension checks `ctx.hasUI === true` on `session_start` to identify
+  the root/UI session vs. subagent sessions, and tracks state itself
+  (`agentActive` / `blockedCount`) across `agent_start` / `agent_settled` /
+  custom `herdr:blocked` events. `session_shutdown` with `reason === "quit"`
+  clears the icon — this is pi's only process-exit hook, so it doesn't cover
+  every possible way a pi session can end.
+
+## Editing the tmux config block
+
+`install.sh` appends a single `source-file "<repo>/tmux.conf.snippet"` line
+to `~/.tmux.conf`, guarded by a one-time `grep -qF` check on that exact line
+so re-running it is a no-op once installed. Because `~/.tmux.conf` only
+*sources* the snippet rather than embedding it, editing `tmux.conf.snippet`
+and reloading (`tmux source-file ~/.tmux.conf`) is enough — no reinstall
+needed. `uninstall.sh` removes that one source-file line via `grep -vF`.
+
+Reload/verify a config change: `tmux source-file ~/.tmux.conf` (errors on bad
+syntax, otherwise silent/`"reloaded"` if bound to a keybinding).
+
+## install.sh / uninstall.sh invariants
+
+- Additive only: hook entries are appended to `~/.claude/settings.json`'s
+  `hooks` arrays, never replacing or removing pre-existing entries from other
+  tools (herdr, orca). Both install and uninstall must preserve this.
+- Both scripts must stay idempotent and mirror each other's `events` list
+  exactly — if you add/remove a Claude Code hook event in one, update the
+  other's `events` array too.
+- Valid Claude Code hook event names are constrained by Claude Code's schema
+  (PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, Notification,
+  PermissionRequest, PermissionDenied, UserPromptSubmit, UserPromptExpansion,
+  Stop, StopFailure, SubagentStop, PreCompact, PostCompact, SessionStart,
+  SessionEnd, TeammateIdle) — don't invent event names.
+
+## Testing changes
+
+No test suite. Verify manually:
+1. `./install.sh` twice in a row — second run must produce no duplicate
+   entries in `~/.claude/settings.json` or `~/.tmux.conf`.
+2. In a tmux pane, run `claude`/`pi`, trigger each state transition, and
+   check `tmux display-message -p '#{pane_title}'`.
+3. `<prefix> A` (choose-tree filter keybinding) — confirm it only lists panes
+   with a running/blocked agent.
+4. `./uninstall.sh` then diff `~/.tmux.conf` / `~/.claude/settings.json`
+   against a pre-uninstall backup to confirm a clean, exact revert.
