@@ -40,8 +40,8 @@ downstream (status-bar icons, the `choose-tree` filter keybinding) just
 reads `#{pane_title}` as plain text/regex; it carries no color or styling of
 its own.
 
-Icons: 🌀 running, ⁉ blocked/needs input, ✔ finished. Color styling (e.g. the
-green ✔) can only be applied where tmux *renders* the title — in
+Icons: … running (blue), ‼ blocked/needs input (orange), ✔ finished (green).
+Color styling can only be applied where tmux *renders* the title — in
 `window-status-format` / `window-status-current-format` via `#[fg=...]`
 directives — never in the title string itself.
 
@@ -54,7 +54,7 @@ session's pane title:
 - pi: extension checks `ctx.hasUI === true` on `session_start` to identify
   the root/UI session vs. subagent sessions, and tracks state itself
   (`agentActive` / `blockedCount`) across `agent_start` / `agent_settled` /
-  custom `herdr:blocked` events. `session_shutdown` with `reason === "quit"`
+  custom `tmux-agent-status:blocked` events. `session_shutdown` with `reason === "quit"`
   clears the icon — this is pi's only process-exit hook, so it doesn't cover
   every possible way a pi session can end.
 

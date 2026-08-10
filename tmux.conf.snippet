@@ -3,12 +3,12 @@
 ## while an agent owns that pane's title, and restored to whatever it was
 ## on exit — see claude-hook.sh / pi-extension.ts.
 
-## Show only panes with an agent running in them (herdr-style)
-bind -N 'Show panes with an agent running' A choose-tree -Zf '#{m/r:🌀|⁉|✔,#{pane_title}}'
+## Show only panes with an agent running in them
+bind -N 'Show panes with an agent running' A choose-tree -Zf '#{m/r:…|‼|✔,#{pane_title}}'
 
 ## Agent status icon per window, based on its active pane's title
-## (🌀 running, ⁉ blocked/needs input, ✔ finished)
-set-option -g window-status-format "#{?#{m:🌀*,#{pane_title}},🌀 ,#{?#{m:⁉*,#{pane_title}},⁉ ,#{?#{m:✔*,#{pane_title}},#[fg=green]✔#[fg=brightwhite] ,}}}#I:#W#F "
+## (… running = blue, ‼ blocked/needs input = orange, ✔ finished = green)
+set-option -g window-status-format "#I:#{?#{m:…*,#{pane_title}},#[fg=blue]…#[fg=brightwhite],#{?#{m:‼*,#{pane_title}},#[fg=colour208]‼#[fg=brightwhite],#{?#{m:✔*,#{pane_title}},#[fg=green]✔#[fg=brightwhite],}}}#W#F "
 set-option -g window-status-current-format "#[fg=colour235,bg=colour248,bold]\
 #{?window_zoomed_flag,#[bg=colour39],}#{?client_prefix,#[bg=colour184],}\
-#{?pane_in_mode,#[bg=colour214],}\ #{?#{m:🌀*,#{pane_title}},🌀 ,#{?#{m:⁉*,#{pane_title}},⁉ ,#{?#{m:✔*,#{pane_title}},#[fg=green]✔#[fg=colour235] ,}}}#I:#W#F "
+#{?pane_in_mode,#[bg=colour214],}\ #I:#{?#{m:…*,#{pane_title}},#[fg=blue]…#[fg=colour235],#{?#{m:‼*,#{pane_title}},#[fg=colour208]‼#[fg=colour235],#{?#{m:✔*,#{pane_title}},#[fg=green]✔#[fg=colour235],}}}#W#F "

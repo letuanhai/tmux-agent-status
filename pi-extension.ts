@@ -44,8 +44,8 @@ function restorePaneTitleEscapes(pane: string): void {
 type AgentState = "working" | "blocked" | "idle";
 
 const ICONS: Record<AgentState, string> = {
-  working: "🌀",
-  blocked: "⁉",
+  working: "…",
+  blocked: "‼",
   idle: "✔",
 };
 
@@ -72,7 +72,7 @@ export default function (pi) {
     setTitle(ICONS[next]);
   }
 
-  pi.events.on("herdr:blocked", (data) => {
+  pi.events.on("tmux-agent-status:blocked", (data) => {
     if (!rootSession) return;
     if (!data?.active) {
       blockedCount = Math.max(0, blockedCount - 1);

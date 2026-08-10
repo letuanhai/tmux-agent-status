@@ -9,8 +9,8 @@
 payload=$(cat)
 
 case "$1" in
-  PermissionRequest) icon="⁉" ;;
-  UserPromptSubmit|PreToolUse) icon="🌀" ;;
+  PermissionRequest) icon="‼" ;;
+  UserPromptSubmit|PreToolUse) icon="…" ;;
   Stop|StopFailure|SessionStart) icon="✔" ;;
   SessionEnd) icon="" ;;
   *) exit 0 ;;
