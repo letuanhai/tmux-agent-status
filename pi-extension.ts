@@ -49,6 +49,28 @@ const ICONS: Record<AgentState, string> = {
   idle: "✔",
 };
 
+// Wrap ctx.ui dialogs so any confirm/select/input/editor call during
+// an agent turn emits blocked/unblocked events automatically.
+function wrapUiDialogs(ctx: any, pi: any, rootSession: () => boolean): void {
+  const ui = ctx?.ui;
+  if (!ui || ui.__tmuxBlockedWrapped) return;
+  ui.__tmuxBlockedWrapped = true;
+
+  for (const method of ["confirm", "select", "input", "editor"] as const) {
+    const original = ui[method];
+    if (typeof original !== "function") continue;
+    ui[method] = async function (...args: any[]) {
+      if (!rootSession()) return original.apply(this, args);
+      pi.events.emit("tmux-agent-status:blocked", { active: true, label: method });
+      try {
+        return await original.apply(this, args);
+      } finally {
+        pi.events.emit("tmux-agent-status:blocked", { active: false });
+      }
+    };
+  }
+}
+
 export default function (pi) {
   if (!process.env.TMUX_PANE) {
     return;
@@ -72,6 +94,7 @@ export default function (pi) {
     setTitle(ICONS[next]);
   }
 
+  // Listen for blocked events from other extensions (and self).
   pi.events.on("tmux-agent-status:blocked", (data) => {
     if (!rootSession) return;
     if (!data?.active) {
@@ -87,6 +110,7 @@ export default function (pi) {
     rootSession = true;
     const pane = process.env.TMUX_PANE;
     if (pane) disablePaneTitleEscapes(pane);
+    wrapUiDialogs(ctx, pi, () => rootSession);
     agentActive = ctx?.isIdle?.() === false;
     publishState(true);
   });
