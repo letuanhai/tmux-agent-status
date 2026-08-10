@@ -44,9 +44,9 @@ function restorePaneTitleEscapes(pane: string): void {
 type AgentState = "working" | "blocked" | "idle";
 
 const ICONS: Record<AgentState, string> = {
-  working: "…",
+  working: "⣿",
   blocked: "‼",
-  idle: "✔",
+  idle: "▓",
 };
 
 // Wrap ctx.ui dialogs so any confirm/select/input/editor call during

@@ -40,7 +40,7 @@ downstream (status-bar icons, the `choose-tree` filter keybinding) just
 reads `#{pane_title}` as plain text/regex; it carries no color or styling of
 its own.
 
-Icons: … running (blue), ‼ blocked/needs input (orange), ✔ finished (green).
+Icons: ⣿ running (blue), ‼ blocked/needs input (orange), ▓ finished (green).
 Color styling can only be applied where tmux *renders* the title — in
 `window-status-format` / `window-status-current-format` via `#[fg=...]`
 directives — never in the title string itself.
