@@ -1,7 +1,7 @@
 #---Agent status----------------------------------------------------------------
-## Only our hook scripts may set pane titles now (blocks Claude Code/pi's own
-## title escape sequences so they stop fighting with the status icon)
-set-option -g allow-set-title off
+## allow-set-title is toggled off per-pane by the hook scripts themselves
+## while an agent owns that pane's title, and restored to whatever it was
+## on exit — see claude-hook.sh / pi-extension.ts.
 
 ## Show only panes with an agent running in them (herdr-style)
 bind -N 'Show panes with an agent running' A choose-tree -Zf '#{m/r:🌀|⁉|✔,#{pane_title}}'

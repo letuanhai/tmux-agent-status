@@ -28,12 +28,17 @@ small hook script per agent CLI sets the tmux *pane title* directly via
 ## Architecture: pane title is the single shared state channel
 
 Both hook scripts write a plain-text title of the form `<icon> <project>` to
-the pane via `select-pane -T`. tmux's `allow-set-title` is turned off (set in
-`tmux.conf.snippet`) so the agent CLI's own OSC title-setting escape
-sequences never race with the hook — the hook script is the *only* writer of
-`pane_title`. Everything downstream (status-bar icons, the `choose-tree`
-filter keybinding) just reads `#{pane_title}` as plain text/regex; it carries
-no color or styling of its own.
+the pane via `select-pane -T`. `allow-set-title` is a per-*pane* tmux option
+(not global): on agent start each hook script saves that one pane's current
+`allow-set-title` value into a pane user-option (`@orig-allow-set-title`) and
+forces it off, so the agent CLI's own OSC title-setting escape sequences
+don't race with the hook while it's running; on exit it restores the saved
+value (or unsets the pane-level override entirely if there wasn't one, so
+the pane falls back to inheriting from window/global). This means other
+panes — and panes with no agent running — are untouched. Everything
+downstream (status-bar icons, the `choose-tree` filter keybinding) just
+reads `#{pane_title}` as plain text/regex; it carries no color or styling of
+its own.
 
 Icons: 🌀 running, ⁉ blocked/needs input, ✔ finished. Color styling (e.g. the
 green ✔) can only be applied where tmux *renders* the title — in

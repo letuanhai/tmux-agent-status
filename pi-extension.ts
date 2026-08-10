@@ -1,10 +1,11 @@
 // Sets the tmux pane title to reflect pi's agent state + project dir. This is
-// the sole writer of the pane title — allow-set-title is turned off in
-// tmux.conf.snippet so pi's own title escape sequences are ignored.
+// the sole writer of the pane title — the pane's own allow-set-title is
+// forced off on session_start and restored on quit so pi's own title escape
+// sequences don't fight the icon while it's running.
 // Installed by install.sh as ~/.pi/agent/extensions/tmux-pane-status.ts.
 // @ts-nocheck
 
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { basename } from "node:path";
 
 function setTitle(icon: string): void {
@@ -12,6 +13,32 @@ function setTitle(icon: string): void {
   if (!pane) return;
   const project = basename(process.cwd()) || process.cwd();
   execFile("tmux", ["select-pane", "-t", pane, "-T", `${icon} ${project}`]);
+}
+
+// Disables the pane's own title-setting escape sequences while pi owns the
+// title, saving whatever the pane had so it can be restored on exit.
+function disablePaneTitleEscapes(pane: string): void {
+  const orig = execFileSync(
+    "tmux",
+    ["show-options", "-p", "-t", pane, "-v", "allow-set-title"],
+    { encoding: "utf8" },
+  ).trim();
+  execFileSync("tmux", ["set-option", "-p", "-t", pane, "@orig-allow-set-title", orig || "unset"]);
+  execFileSync("tmux", ["set-option", "-p", "-t", pane, "allow-set-title", "off"]);
+}
+
+function restorePaneTitleEscapes(pane: string): void {
+  const orig = execFileSync(
+    "tmux",
+    ["show-options", "-p", "-t", pane, "-v", "@orig-allow-set-title"],
+    { encoding: "utf8" },
+  ).trim();
+  if (orig && orig !== "unset") {
+    execFileSync("tmux", ["set-option", "-p", "-t", pane, "allow-set-title", orig]);
+  } else {
+    execFileSync("tmux", ["set-option", "-up", "-t", pane, "allow-set-title"]);
+  }
+  execFileSync("tmux", ["set-option", "-up", "-t", pane, "@orig-allow-set-title"]);
 }
 
 type AgentState = "working" | "blocked" | "idle";
@@ -58,6 +85,8 @@ export default function (pi) {
   pi.on("session_start", (_event, ctx) => {
     if (ctx?.hasUI !== true) return;
     rootSession = true;
+    const pane = process.env.TMUX_PANE;
+    if (pane) disablePaneTitleEscapes(pane);
     agentActive = ctx?.isIdle?.() === false;
     publishState(true);
   });
@@ -76,6 +105,8 @@ export default function (pi) {
 
   pi.on("session_shutdown", (event) => {
     if (event.reason !== "quit") return;
+    const pane = process.env.TMUX_PANE;
+    if (pane) restorePaneTitleEscapes(pane);
     setTitle("");
   });
 }
