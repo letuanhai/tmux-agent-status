@@ -1,5 +1,6 @@
 #!/bin/sh
-# Sets the tmux pane title to reflect Claude Code's state + project dir.
+# Sets the tmux pane title to reflect Claude Code's state, agent name, and
+# session summary (currently the project dir).
 # On SessionStart it saves the pane's current allow-set-title and forces it
 # off (so Claude Code's own title escape sequences don't fight the icon);
 # SessionEnd restores whatever the pane had before.
@@ -11,10 +12,15 @@ payload=$(cat)
 case "$1" in
   PermissionRequest) icon="‼" ;;
   UserPromptSubmit|PreToolUse) icon="⣿" ;;
-  Stop|StopFailure|SessionStart) icon="▓" ;;
+  StopFailure) icon="✘" ;;
+  Stop|SessionStart) icon="▓" ;;
   SessionEnd) icon="" ;;
   *) exit 0 ;;
 esac
+
+# Debug: uncomment to log every event + payload
+# echo "event: $1 in pane: $TMUX_PANE" >> ~/dev/ag-skills/tmux-agent-status/claude-hook.log
+# printf '%s\n' "$payload" >> ~/dev/ag-skills/tmux-agent-status/claude-hook.log
 
 printf '%s' "$payload" | ICON="$icon" EVENT="$1" PANE="$TMUX_PANE" PWD_FALLBACK="$PWD" python3 -c '
 import json, os, subprocess, sys
@@ -23,6 +29,7 @@ try:
     data = json.load(sys.stdin)
 except Exception:
     data = {}
+# Not update for subagents
 if data.get("agent_id"):
     sys.exit(0)
 
@@ -30,7 +37,7 @@ icon = os.environ["ICON"]
 event = os.environ["EVENT"]
 pane = os.environ["PANE"]
 cwd = data.get("cwd") or os.environ.get("PWD_FALLBACK") or ""
-project = os.path.basename(cwd.rstrip("/")) or cwd
+summary = os.path.basename(cwd.rstrip("/")) or cwd
 
 if event == "SessionStart":
     orig = subprocess.run(
@@ -50,7 +57,7 @@ elif event == "SessionEnd":
         subprocess.run(["tmux", "set-option", "-up", "-t", pane, "allow-set-title"])
     subprocess.run(["tmux", "set-option", "-up", "-t", pane, "@orig-allow-set-title"])
 
-title = f"{icon} {project}".strip() if project else icon
+title = f"{icon} claude {summary}".strip() if summary else f"{icon} claude".strip()
 subprocess.run(["tmux", "select-pane", "-t", pane, "-T", title])
 ' 2>/dev/null
 exit 0
