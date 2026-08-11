@@ -45,7 +45,7 @@ icon the same way `window-status-format` does, then strips the leading
 `<icon> ` off `#{pane_title}` with `#{s/^\S+\s*//:...}` to show just the
 agent name + session summary — not the window/pane name.
 
-Icons: ⣿ running (blue), ‼ blocked/needs input (orange), ✘ error (red), ▓ finished (green).
+Icons: ✦ running (blue), ‼ blocked/needs input (orange), ✘ error (red), ✓ finished (green).
 Color styling can only be applied where tmux *renders* the title — in
 `window-status-format` / `window-status-current-format` via `#[fg=...]`
 directives — never in the title string itself.

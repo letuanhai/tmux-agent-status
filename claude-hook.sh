@@ -11,9 +11,9 @@ payload=$(cat)
 
 case "$1" in
   PermissionRequest) icon="‼" ;;
-  UserPromptSubmit|PreToolUse) icon="⣿" ;;
+  UserPromptSubmit|PreToolUse) icon="✦" ;;
   StopFailure) icon="✘" ;;
-  Stop|SessionStart) icon="▓" ;;
+  Stop|SessionStart) icon="✓" ;;
   SessionEnd) icon="" ;;
   *) exit 0 ;;
 esac
