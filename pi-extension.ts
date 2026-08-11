@@ -1,6 +1,6 @@
 // Sets the tmux pane title to reflect pi's agent state, agent name, and
 // session summary (currently the project dir). This is the sole writer of
-// the pane title — the pane's own allow-set-title is forced off on
+// the pane title. The pane's own allow-set-title is forced off on
 // session_start and restored on quit so pi's own title escape sequences
 // don't fight the icon while it's running.
 // Installed by install.sh as ~/.pi/agent/extensions/tmux-pane-status.ts.

@@ -42,4 +42,4 @@ PY
 # 2. pi extension
 rm -f ~/.pi/agent/extensions/tmux-pane-status.ts
 
-echo "done — hooks removed; the tmux config stays until you remove the plugin"
+echo "done. hooks removed; the tmux config stays until you remove the plugin"

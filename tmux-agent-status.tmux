@@ -54,7 +54,7 @@ fi
 
 # --- 3. tmux config ----------------------------------------------------------
 # allow-set-title is toggled off per-pane by the hook scripts themselves while
-# an agent owns that pane's title, and restored on exit — see claude-hook.sh /
+# an agent owns that pane's title, and restored on exit. See claude-hook.sh /
 # pi-extension.ts.
 
 opt() { v=$(tmux show-option -gqv "$1"); printf '%s' "${v:-$2}"; }
@@ -72,7 +72,7 @@ icon() {
 # icon plus the pane title's agent name + session summary (no window/pane name).
 # The agent name is column-padded here with #{p6:...} rather than in the hook
 # scripts, so the titles they write stay compact and no script needs to know the
-# longest agent name — bump the 6 if an agent name longer than "claude" shows up.
+# longest agent name. Bump the 6 if an agent name longer than "claude" shows up.
 tmux bind-key -N 'Show panes with an agent running' "$(opt @agent-status-key M-s)" choose-tree -Zf \
   '#{m/r:✦|‼|✘|✓,#{pane_title}}' \
   -F "$(icon fg=default)#{p6:#{s/^\S+ (\S+).*/\1/:#{pane_title}}}|#{s/^\S+ \S+ ?//:#{pane_title}}"
@@ -88,7 +88,7 @@ for o in window-status-format window-status-current-format; do
   base="@agent-status-base-$o"
   wrapped='#{s/ +$//:#{E:'"$base"'}}#{E:@agent-status-icon}'
   fmt=$(tmux show-option -gv "$o")
-  # anything that isn't our wrapper is the user's format — (re)capture it
+  # anything that isn't our wrapper is the user's format, so (re)capture it
   [ "$fmt" = "$wrapped" ] || tmux set-option -g "$base" "$fmt"
   if [ "$tabs" = on ]; then
     tmux set-option -gq "$o" "$wrapped"
