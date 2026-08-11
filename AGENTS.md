@@ -19,8 +19,8 @@ small hook script per agent CLI sets the tmux *pane title* directly via
   the hook JSON payload on stdin.
 - `pi-extension.ts` — pi agent extension, mirrors the same behavior for the
   `pi` CLI. Installed via symlink to `~/.pi/agent/extensions/tmux-pane-status.ts`.
-- `tmux.conf.snippet` — the tmux config block. `install.sh` appends a single
-  `source-file "<repo>/tmux.conf.snippet"` line to `~/.tmux.conf` rather than
+- `tmux-agent-status.tmux.conf` — the tmux config block. `install.sh` appends a single
+  `source-file "<repo>/tmux-agent-status.tmux.conf"` line to `~/.tmux.conf` rather than
   copying the block in, so edits here take effect on the next
   `tmux source-file ~/.tmux.conf` with no reinstall needed.
 - `install.sh` / `uninstall.sh` — idempotent installer/uninstaller.
@@ -76,10 +76,10 @@ session's pane title:
 
 ## Editing the tmux config block
 
-`install.sh` appends a single `source-file "<repo>/tmux.conf.snippet"` line
+`install.sh` appends a single `source-file "<repo>/tmux-agent-status.tmux.conf"` line
 to `~/.tmux.conf`, guarded by a one-time `grep -qF` check on that exact line
 so re-running it is a no-op once installed. Because `~/.tmux.conf` only
-*sources* the snippet rather than embedding it, editing `tmux.conf.snippet`
+*sources* the snippet rather than embedding it, editing `tmux-agent-status.tmux.conf`
 and reloading (`tmux source-file ~/.tmux.conf`) is enough — no reinstall
 needed. `uninstall.sh` removes that one source-file line via `grep -vF`.
 

@@ -42,9 +42,10 @@ rm -f ~/.pi/agent/extensions/tmux-pane-status.ts
 
 # 3. tmux keybinding
 dir=$(cd "$(dirname "$0")" && pwd)
-source_line="source-file \"$dir/tmux.conf.snippet\""
-if [ -f ~/.tmux.conf ] && grep -qF "$source_line" ~/.tmux.conf; then
-  grep -vF "$source_line" ~/.tmux.conf > ~/.tmux.conf.tmp
+source_line="source-file \"$dir/tmux-agent-status.tmux.conf\""
+old_line="source-file \"$dir/tmux.conf.snippet\""
+if [ -f ~/.tmux.conf ] && grep -qF -e "$source_line" -e "$old_line" ~/.tmux.conf; then
+  grep -vF -e "$source_line" -e "$old_line" ~/.tmux.conf > ~/.tmux.conf.tmp
   mv ~/.tmux.conf.tmp ~/.tmux.conf
   echo "removed source-file line from ~/.tmux.conf"
 else

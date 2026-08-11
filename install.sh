@@ -41,12 +41,19 @@ mkdir -p ~/.pi/agent/extensions
 ln -sf "$dir/pi-extension.ts" ~/.pi/agent/extensions/tmux-pane-status.ts
 
 # 3. tmux keybinding
-source_line="source-file \"$dir/tmux.conf.snippet\""
+source_line="source-file \"$dir/tmux-agent-status.tmux.conf\""
+old_line="source-file \"$dir/tmux.conf.snippet\""
+# drop the pre-rename line so old installs don't source a missing file
+if [ -f ~/.tmux.conf ] && grep -qF "$old_line" ~/.tmux.conf; then
+  grep -vF "$old_line" ~/.tmux.conf > ~/.tmux.conf.tmp
+  mv ~/.tmux.conf.tmp ~/.tmux.conf
+  echo "removed stale tmux.conf.snippet source-file line from ~/.tmux.conf"
+fi
 if ! grep -qF "$source_line" ~/.tmux.conf 2>/dev/null; then
   printf '\n%s\n' "$source_line" >> ~/.tmux.conf
   echo "added source-file line to ~/.tmux.conf"
 else
-  echo "~/.tmux.conf already sources tmux.conf.snippet, skipping"
+  echo "~/.tmux.conf already sources tmux-agent-status.tmux.conf, skipping"
 fi
 
 if command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1; then
