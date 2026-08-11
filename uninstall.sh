@@ -1,5 +1,7 @@
 #!/bin/sh
-# Removes the tmux agent-status hooks installed by install.sh. Idempotent.
+# Removes the agent hooks installed by tmux-agent-status.tmux. Idempotent.
+# Removing the plugin itself is TPM's job (<prefix> alt-u), or delete the
+# run-shell line from ~/.tmux.conf for a manual install.
 set -eu
 
 # 1. Claude Code hook
@@ -40,21 +42,4 @@ PY
 # 2. pi extension
 rm -f ~/.pi/agent/extensions/tmux-pane-status.ts
 
-# 3. tmux keybinding
-dir=$(cd "$(dirname "$0")" && pwd)
-source_line="source-file \"$dir/tmux-agent-status.tmux.conf\""
-old_line="source-file \"$dir/tmux.conf.snippet\""
-if [ -f ~/.tmux.conf ] && grep -qF -e "$source_line" -e "$old_line" ~/.tmux.conf; then
-  grep -vF -e "$source_line" -e "$old_line" ~/.tmux.conf > ~/.tmux.conf.tmp
-  mv ~/.tmux.conf.tmp ~/.tmux.conf
-  echo "removed source-file line from ~/.tmux.conf"
-else
-  echo "~/.tmux.conf has no source-file line to remove, skipping"
-fi
-
-if command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1; then
-  tmux source-file ~/.tmux.conf
-  echo "reloaded tmux config"
-fi
-
-echo "done"
+echo "done — hooks removed; the tmux config stays until you remove the plugin"

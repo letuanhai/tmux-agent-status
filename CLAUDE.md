@@ -15,15 +15,17 @@ small hook script per agent CLI sets the tmux *pane title* directly via
 
 - `claude-hook.sh` — Claude Code hook script. Installed via symlink to
   `~/.claude/hooks/tmux-pane-status.sh`. Invoked once per registered hook
-  event (see `install.sh`'s `events` list) with the event name as `$1` and
-  the hook JSON payload on stdin.
+  event (see the `events` list in `tmux-agent-status.tmux`) with the event
+  name as `$1` and the hook JSON payload on stdin.
 - `pi-extension.ts` — pi agent extension, mirrors the same behavior for the
   `pi` CLI. Installed via symlink to `~/.pi/agent/extensions/tmux-pane-status.ts`.
-- `tmux-agent-status.tmux.conf` — the tmux config block. `install.sh` appends a single
-  `source-file "<repo>/tmux-agent-status.tmux.conf"` line to `~/.tmux.conf` rather than
-  copying the block in, so edits here take effect on the next
-  `tmux source-file ~/.tmux.conf` with no reinstall needed.
-- `install.sh` / `uninstall.sh` — idempotent installer/uninstaller.
+- `tmux-agent-status.tmux` — the TPM plugin entry point (executable bash). tmux
+  runs it on every config load: it installs the two agent hooks if they aren't
+  already there, then applies the keybinding and status-bar formats via
+  `tmux bind-key` / `tmux set-option`.
+- `uninstall.sh` — removes the agent hooks (not the tmux config; that's TPM's
+  `<prefix> alt-u` or deleting the `run-shell` line).
+- `README.md` — user-facing install/usage docs.
 
 ## Architecture: pane title is the single shared state channel
 
@@ -74,26 +76,57 @@ session's pane title:
   the moment the agent quiesces (this matches Claude's `StopFailure`, which
   persists until the next event).
 
-## Editing the tmux config block
+## Editing the plugin script
 
-`install.sh` appends a single `source-file "<repo>/tmux-agent-status.tmux.conf"` line
-to `~/.tmux.conf`, guarded by a one-time `grep -qF` check on that exact line
-so re-running it is a no-op once installed. Because `~/.tmux.conf` only
-*sources* the snippet rather than embedding it, editing `tmux-agent-status.tmux.conf`
-and reloading (`tmux source-file ~/.tmux.conf`) is enough — no reinstall
-needed. `uninstall.sh` removes that one source-file line via `grep -vF`.
+`~/.tmux.conf` only *runs* the plugin (`run-shell "<repo>/tmux-agent-status.tmux"`,
+or TPM's equivalent), so editing `tmux-agent-status.tmux` and reloading
+(`tmux source-file ~/.tmux.conf`) is enough — nothing to reinstall.
+
+The format strings are now bash strings, not tmux-config strings: write `\S`
+and `\1` literally (single-quoted / no tmux double-quote unescaping), and pass
+them as separate argv entries rather than escaping spaces. The shared `icon()`
+helper emits the four-way nested `#{?#{m:...}}` conditional, taking the `#[...]`
+directive to reset with after the icon (`fg=default` in the choose-tree `-F`
+string, `default` in the window formats).
+
+The window formats are *not* overwritten. Each of `window-status-format` /
+`window-status-current-format` is stashed verbatim in
+`@agent-status-base-<option>` and the option itself is set to
+
+    #{s/ +$//:#{E:@agent-status-base-<option>}}#{E:@agent-status-icon}
+
+Notes on why it looks like that:
+- `E:` is required. tmux expands a format once, so a plain `#{@agent-status-icon}`
+  would paste the conditional in as literal text.
+- The base goes through an option reference rather than being inlined into the
+  `#{s/...}` argument because `#F` inside that argument makes tmux expand the
+  whole thing to the empty string.
+- `#{s/ +$//:...}` right-strips the expanded base — window names can end in a
+  space, and the stock formats add one — so the icon's own padding is the only
+  spacing. Every `icon()` branch is `<icon> ` (icon flush against the window
+  name), and the no-agent branch is a single space, so the trailing separator
+  is there either way.
+- Anything that isn't exactly the wrapper is treated as the user's format and
+  re-captured, so this survives the user changing their format and reloading.
+  `@agent-status-tabs off` restores the base and unsets it.
+- The plugin must be loaded after the user's own `window-status-format` settings,
+  since it reads them.
 
 Reload/verify a config change: `tmux source-file ~/.tmux.conf` (errors on bad
 syntax, otherwise silent/`"reloaded"` if bound to a keybinding).
 
-## install.sh / uninstall.sh invariants
+## Install invariants
 
 - Additive only: hook entries are appended to `~/.claude/settings.json`'s
   `hooks` arrays, never replacing or removing pre-existing entries from other
   tools (herdr, orca). Both install and uninstall must preserve this.
-- Both scripts must stay idempotent and mirror each other's `events` list
-  exactly — if you add/remove a Claude Code hook event in one, update the
-  other's `events` array too.
+- `tmux-agent-status.tmux` runs on *every* tmux config load, so hook install
+  must stay cheap and idempotent: it's skipped entirely when the symlink
+  already exists, and skipped when the agent's config dir doesn't exist.
+- It and `uninstall.sh` must mirror each other's `events` list exactly — if
+  you add/remove a Claude Code hook event in one, update the other's.
+- The script guards on tmux >= 3.2 (`#{p6:}` padding, `#{m/r:}`) and exits 0
+  with a `display-message` rather than erroring on older tmux.
 - Valid Claude Code hook event names are constrained by Claude Code's schema
   (PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, Notification,
   PermissionRequest, PermissionDenied, UserPromptSubmit, UserPromptExpansion,
@@ -103,11 +136,14 @@ syntax, otherwise silent/`"reloaded"` if bound to a keybinding).
 ## Testing changes
 
 No test suite. Verify manually:
-1. `./install.sh` twice in a row — second run must produce no duplicate
-   entries in `~/.claude/settings.json` or `~/.tmux.conf`.
+1. `./tmux-agent-status.tmux` twice in a row — second run must produce no
+   duplicate entries in `~/.claude/settings.json`, and must not error.
 2. In a tmux pane, run `claude`/`pi`, trigger each state transition, and
    check `tmux display-message -p '#{pane_title}'`.
-3. `<prefix> A` (choose-tree filter keybinding) — confirm it only lists panes
-   with a running/blocked agent.
-4. `./uninstall.sh` then diff `~/.tmux.conf` / `~/.claude/settings.json`
-   against a pre-uninstall backup to confirm a clean, exact revert.
+3. `<prefix> M-s` (choose-tree filter keybinding) — confirm it only lists
+   panes with a running/blocked agent.
+4. `tmux source-file ~/.tmux.conf` twice — `window-status-format` must end up as the
+   wrapper exactly once, and `@agent-status-tabs off` must restore the user's
+   original format byte-for-byte.
+5. `./uninstall.sh` then diff `~/.claude/settings.json` against a
+   pre-uninstall backup to confirm a clean, exact revert.
