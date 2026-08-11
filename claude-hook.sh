@@ -64,7 +64,8 @@ elif event == "SessionEnd":
         subprocess.run(["tmux", "set-option", "-up", "-t", pane, "allow-set-title"])
     subprocess.run(["tmux", "set-option", "-up", "-t", pane, "@orig-allow-set-title"])
 
-title = f"{icon} claude {summary}".strip() if summary else f"{icon} claude".strip()
+# No icon means SessionEnd: blank the title entirely.
+title = f"{icon} claude {summary}".rstrip() if icon else ""
 subprocess.run(["tmux", "select-pane", "-t", pane, "-T", title])
 ' 2>/dev/null
 exit 0

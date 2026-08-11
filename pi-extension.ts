@@ -13,7 +13,9 @@ function setTitle(icon: string): void {
   const pane = process.env.TMUX_PANE;
   if (!pane) return;
   const summary = basename(process.cwd()) || process.cwd();
-  execFile("tmux", ["select-pane", "-t", pane, "-T", `${icon} pi ${summary}`.trim()]);
+  // Empty icon means the session ended: blank the title entirely.
+  const title = icon ? `${icon} pi ${summary}`.trim() : "";
+  execFile("tmux", ["select-pane", "-t", pane, "-T", title]);
 }
 
 // Disables the pane's own title-setting escape sequences while pi owns the
