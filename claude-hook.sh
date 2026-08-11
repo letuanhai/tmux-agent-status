@@ -39,6 +39,13 @@ pane = os.environ["PANE"]
 cwd = data.get("cwd") or os.environ.get("PWD_FALLBACK") or ""
 summary = os.path.basename(cwd.rstrip("/")) or cwd
 
+# StopFailure carries an "error" key; surface it in the title. Coerced to str
+# because it is not guaranteed to be one, and flattened/clipped so a long or
+# multi-line error cannot blow out the status bar.
+if event == "StopFailure" and data.get("error"):
+    err = " ".join(str(data["error"]).split())
+    summary = f"{summary} error {err[:60]}".strip()
+
 if event == "SessionStart":
     orig = subprocess.run(
         ["tmux", "show-options", "-p", "-t", pane, "-v", "allow-set-title"],
