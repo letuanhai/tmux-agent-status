@@ -75,7 +75,7 @@ icon() {
 # longest agent name. Bump the 6 if an agent name longer than "claude" shows up.
 tmux bind-key -N 'Show panes with an agent running' "$(opt @agent-status-key M-s)" choose-tree -Zf \
   '#{m/r:✦|‼|✘|✓,#{pane_title}}' \
-  -F "$(icon fg=default)#{p6:#{s/^\S+ (\S+).*/\1/:#{pane_title}}}|#{s/^\S+ \S+ ?//:#{pane_title}}"
+  -F "$(icon fg=default)#{p6:#{s/^[^ ]+ ([^ ]+).*/\1/:#{pane_title}}}|#{s/^[^ ]+ [^ ]+ ?//:#{pane_title}}"
 
 # Agent status icon per window, based on its active pane's title. The user's own
 # format is kept verbatim in @agent-status-base-<option> and referenced from the

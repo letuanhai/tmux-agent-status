@@ -46,8 +46,10 @@ Everything downstream (status bar icons, the `choose-tree` filter keybinding)
 reads `#{pane_title}` as plain text or regex. The title carries no color or
 styling of its own. The `choose-tree` binding's `-F` list format derives the
 colored icon the same way `window-status-format` does, then strips the leading
-`<icon> ` off `#{pane_title}` with `#{s/^\S+\s*//:...}`, so the list shows the
-agent name and session summary instead of the window/pane name.
+`<icon> ` off `#{pane_title}` with `#{s/^[^ ]+ [^ ]+ ?//:...}`, so the list shows the
+agent name and session summary instead of the window/pane name. Use POSIX
+bracket classes, not `\S`: macOS tmux is built against the system regex, which
+has no `\S`, and the substitution silently matches nothing there.
 
 Icons: ✦ running (blue), ‼ blocked/needs input (orange), ✘ error (red),
 ✓ finished (green). Color can only be applied where tmux *renders* the title,
@@ -85,9 +87,9 @@ subagents so child sessions never overwrite the root session's pane title:
 `tmux-agent-status.tmux` and reloading with `tmux source-file ~/.tmux.conf` is
 enough. There is nothing to reinstall.
 
-The format strings are bash strings, not tmux config strings. Write `\S` and
-`\1` literally (single-quoted, no tmux double-quote unescaping), and pass them
-as separate argv entries instead of escaping spaces. The `icon()` helper builds
+The format strings are bash strings, not tmux config strings. Write `\1` and
+other backslashes literally (single-quoted, no tmux double-quote unescaping),
+and pass them as separate argv entries instead of escaping spaces. The `icon()` helper builds
 the four-way nested `#{?#{m:...}}` conditional. Its argument is the `#[...]`
 directive to reset with after the icon: `fg=default` in the choose-tree `-F`
 string, `default` in the window formats.
