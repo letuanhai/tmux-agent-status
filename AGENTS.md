@@ -44,12 +44,19 @@ with no agent, are left alone.
 
 Everything downstream (status bar icons, the `choose-tree` filter keybinding)
 reads `#{pane_title}` as plain text or regex. The title carries no color or
-styling of its own. The `choose-tree` binding's `-F` list format derives the
-colored icon the same way `window-status-format` does, then strips the leading
-`<icon> ` off `#{pane_title}` with `#{s/^[^ ]+ [^ ]+ ?//:...}`, so the list shows the
-agent name and session summary instead of the window/pane name. Use POSIX
-bracket classes, not `\S`: macOS tmux is built against the system regex, which
-has no `\S`, and the substitution silently matches nothing there.
+styling of its own. The `choose-tree` binding's `-F` list format is expanded
+once per row, for session and window rows as well as pane rows, so it branches
+on the row type the way tmux's own `WINDOW_TREE_DEFAULT_FORMAT` does:
+`#{?pane_format,<pane>,#{?window_format,<window>,<session>}}`. Only the pane
+branch shows agent state: it derives the colored icon the same way
+`window-status-format` does, then strips the leading `<icon> ` off
+`#{pane_title}` with `#{s/^[^ ]+ [^ ]+ ?//:...}`, so the row shows the agent
+name and session summary instead of the window/pane name. The window branch is
+just `#{window_name}` and the session branch is empty, because `choose-tree`
+prints its own name column beside the format: the session's name for a session
+row, but only the *index* for a window row. Use POSIX bracket classes, not
+`\S`: macOS tmux is built against the system regex, which has no `\S`, and the
+substitution silently matches nothing there.
 
 Icons: ✦ running (blue), ‼ blocked/needs input (orange), ✘ error (red),
 ✓ finished (green). Color can only be applied where tmux *renders* the title,
@@ -80,6 +87,36 @@ subagents so child sessions never overwrite the root session's pane title:
   agent goes idle. This matches Claude's `StopFailure`, which also persists
   until the next event.
 
+### Known quirk: window row visibility depends on the tmux version
+
+Whether a window with exactly one matching pane gets its own pane row in the
+`choose-tree` list, or the window row stands in for it directly (no separate
+child row), is decided inside tmux itself (`window_tree_build_window()` in
+`window-tree.c`), and that decision changed upstream between versions with no
+flag to control it either way:
+
+- Up to and including tmux 3.6: a window with exactly one pane short-circuits
+  (`if (TAILQ_NEXT(wp, entry) == NULL) ... return (1);`). The window row *is*
+  the pane, no separate child row is built, so the list reads session → pane.
+- tmux 3.7 and newer: that `return (1)` was dropped, leaving the branch to
+  handle only the filtered-out case. Every matching pane now gets its own child
+  row under its window even when it's the only one, so the list reads
+  session → window → pane.
+
+So the exact same `choose-tree -F ...` binding here can render two levels on one
+machine and three on another, purely from the installed tmux version. Not a bug
+in this script, and not something a `-f`/`-F`/flag change can fix. A flat,
+version-independent picker (`list-panes -a` + `display-menu`, no window row
+ever) was tried and reverted: `choose-tree`'s built-in incremental `/` search
+was judged worth keeping over consistent tree depth.
+
+This is why the `-F` window branch is version-gated in the script. Before 3.7 a
+single-pane window row *is* the agent's row, and its format tree has no pane
+(`format_defaults(ft, NULL, s, wl, NULL)`), so `#{?pane_format,...}` takes the
+window branch there. Plain `#{window_name}` would drop the agent state entirely
+on those versions, so below 3.7 the window branch falls back to the pane's agent
+line when `#{window_panes}` is 1, which is exactly when tmux collapses the row.
+
 ## Editing the plugin script
 
 `~/.tmux.conf` only *runs* the plugin, via
@@ -89,7 +126,9 @@ enough. There is nothing to reinstall.
 
 The format strings are bash strings, not tmux config strings. Write `\1` and
 other backslashes literally (single-quoted, no tmux double-quote unescaping),
-and pass them as separate argv entries instead of escaping spaces. The `icon()` helper builds
+and pass them as separate argv entries instead of escaping spaces. `s///`
+compiles with POSIX extended regex, which has no PCRE escapes, so `\S` silently
+fails to match and the substitution becomes a no-op. The `icon()` helper builds
 the four-way nested `#{?#{m:...}}` conditional. Its argument is the `#[...]`
 directive to reset with after the icon: `fg=default` in the choose-tree `-F`
 string, `default` in the window formats.
@@ -148,7 +187,8 @@ No test suite. Verify manually:
 2. In a tmux pane, run `claude`/`pi`, trigger each state transition, and check
    `tmux display-message -p '#{pane_title}'`.
 3. Press `<prefix> M-s` (the choose-tree filter keybinding) and confirm it only
-   lists panes with a running or blocked agent.
+   lists panes with a running or blocked agent, and that the session and window
+   rows show just their own names with no icon or agent text.
 4. Run `tmux source-file ~/.tmux.conf` twice. `window-status-format` must end up
    as the wrapper exactly once, and `@agent-status-tabs off` must restore the
    user's original format byte for byte.

@@ -68,14 +68,35 @@ icon() {
   printf '#{?#{m:✦*,#{pane_title}},#[fg=blue]✦ #[%s],#{?#{m:‼*,#{pane_title}},#[fg=colour208]‼ #[%s],#{?#{m:✘*,#{pane_title}},#[fg=red]✘ #[%s],#{?#{m:✓*,#{pane_title}},#[fg=green]✓ #[%s], }}}}' "$1" "$1" "$1" "$1"
 }
 
-# Show only panes with an agent running in them; list entries show the colored
-# icon plus the pane title's agent name + session summary (no window/pane name).
+# Show only panes with an agent running in them. The -F format is expanded for
+# *every* row, so it branches on the row type the way tmux's own default format
+# does (#{?pane_format,<pane>,#{?window_format,<window>,<session>}}). Only pane
+# rows carry agent state: the colored icon plus the pane title's agent name and
+# session summary, instead of the window/pane name. Window rows show just the
+# window name, and session rows are blank (choose-tree already prints the
+# session name itself; for a window row the name column is only its index).
+#
 # The agent name is column-padded here with #{p6:...} rather than in the hook
 # scripts, so the titles they write stay compact and no script needs to know the
 # longest agent name. Bump the 6 if an agent name longer than "claude" shows up.
+agent_line="$(icon fg=default)#{p6:#{s/^[^ ]+ ([^ ]+).*/\1/:#{pane_title}}}|#{s/^[^ ]+ [^ ]+ ?//:#{pane_title}}"
+
+# Whether a window with exactly one matching pane gets its own pane row here, or
+# the window row stands in for it, is decided inside tmux itself and changed in
+# 3.7 (window_tree_build_window() used to return early for a single-pane window;
+# now it always builds the pane row too), with no flag to control it either way.
+# choose-tree's built-in incremental "/" search is worth living with that.
+# It does mean that before 3.7 a single-pane window row *is* the agent's row, so
+# there it still has to render the agent line or the state would vanish.
+if [ "$(printf '3.7\n%s\n' "$version" | sort -V | head -n1)" = 3.7 ]; then
+  window_line='#{window_name}'
+else
+  window_line="#{?#{==:#{window_panes},1},$agent_line,#{window_name}}"
+fi
+
 tmux bind-key -N 'Show panes with an agent running' "$(opt @agent-status-key M-s)" choose-tree -Zf \
   '#{m/r:✦|‼|✘|✓,#{pane_title}}' \
-  -F "$(icon fg=default)#{p6:#{s/^[^ ]+ ([^ ]+).*/\1/:#{pane_title}}}|#{s/^[^ ]+ [^ ]+ ?//:#{pane_title}}"
+  -F "#{?pane_format,$agent_line,#{?window_format,$window_line,}}"
 
 # Agent status icon per window, based on its active pane's title. The user's own
 # format is kept verbatim in @agent-status-base-<option> and referenced from the
